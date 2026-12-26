@@ -1,0 +1,70 @@
+name: Build Car Dash
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build (unsigned; SideStore signs it on your phone)
+        run: |
+          xcodebuild \
+            -project CarDash.xcodeproj \
+            -scheme CarDash \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build > build.log 2>&1 || {
+              echo "::group::Errors"
+              grep -n -E "error:|fatal error" build.log | head -80
+              echo "::endgroup::"
+              exit 1
+            }
+          tail -n 3 build.log
+
+      - name: Keep the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+
+      - name: Package the app
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/CarDash.app Payload/
+          zip -qry CarDash.ipa Payload
+
+      - name: Publish a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Car Dash build ${{ github.run_number }}
+          body: Download CarDash.ipa on your iPhone and open it with SideStore.
+          files: CarDash.ipa
+          make_latest: true
