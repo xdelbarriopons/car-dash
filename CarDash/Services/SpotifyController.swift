@@ -105,12 +105,12 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
 
     func next() {
         guard state == .connected else { return authorize() }
-        appRemote?.playerAPI?.skipToNext(nil)
+        appRemote?.playerAPI?.skip(toNext: nil)
     }
 
     func previous() {
         guard state == .connected else { return authorize() }
-        appRemote?.playerAPI?.skipToPrevious(nil)
+        appRemote?.playerAPI?.skip(toPrevious: nil)
     }
 
     func play(_ uri: String) {
