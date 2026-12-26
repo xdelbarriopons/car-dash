@@ -8,10 +8,16 @@ on:
 permissions:
   contents: write
 
+# A newer push cancels an older build that is still waiting or running.
+concurrency:
+  group: build
+  cancel-in-progress: true
+
 jobs:
   build:
+    # Intel Macs: Apple-chip builders are often full on GitHub's free tier.
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -22,8 +28,10 @@ jobs:
 
       - name: Generate the Xcode project
         run: |
-          brew install xcodegen
-          xcodegen generate
+          # Ready-made XcodeGen (works on Intel and Apple-chip Macs); Homebrew would compile it for ages on Intel.
+          curl -sSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
 
       - name: Build (unsigned; SideStore signs it on your phone)
         run: |
