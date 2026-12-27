@@ -39,6 +39,13 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     }
     @Published var lastError: String?
 
+    /// When Spotify is asleep or its login ran out, open it for a second and come back on our own.
+    var autoStart = true
+    private var appActive = true
+    private var retries = 0
+    private var lastAutoAuthorize = Date.distantPast
+    private var authorizing = false
+
     static let redirectURL = URL(string: "cardash://spotify-login")!
 
     private var appRemote: SPTAppRemote?
@@ -71,6 +78,7 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     func authorize(playing uri: String = "") {
         guard let remote = appRemote else { return }
         state = .connecting
+        authorizing = true
         lastError = nil
         remote.authorizeAndPlayURI(uri) { installed in
             Task { @MainActor in
@@ -85,6 +93,7 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     /// Handles cardash://spotify-login?... coming back from the Spotify app.
     func handle(url: URL) -> Bool {
         guard url.scheme == Self.redirectURL.scheme, let remote = appRemote else { return false }
+        authorizing = false
         let params = remote.authorizationParameters(from: url)
         if let accessToken = params?[SPTAppRemoteAccessTokenKey] {
             token = accessToken
@@ -108,6 +117,51 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
 
     func disconnect() {
         if appRemote?.isConnected == true { appRemote?.disconnect() }
+    }
+
+    /// Car Dash is on screen again: reconnect, or wake Spotify if that's needed.
+    func appBecameActive() {
+        appActive = true
+        retries = 0
+        guard appRemote != nil else { return }
+        if authorizing {
+            // Back from Spotify without an answer (for example you swiped back): start over.
+            authorizing = false
+            state = .disconnected
+        }
+        if appRemote?.connectionParameters.accessToken == nil {
+            autoAuthorize()
+        } else {
+            connect()
+        }
+    }
+
+    /// Spotify asks apps to let go when they leave the screen.
+    func appWentBackground() {
+        appActive = false
+        disconnect()
+    }
+
+    /// A quiet reconnect failed: try twice more, then open Spotify for a second.
+    private func connectionFailed() {
+        state = .disconnected
+        guard appActive, appRemote != nil else { return }
+        if retries < 2 {
+            retries += 1
+            Task {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                if self.appActive && self.state == .disconnected { self.connect() }
+            }
+        } else {
+            autoAuthorize()
+        }
+    }
+
+    private func autoAuthorize() {
+        // At most once a minute, so a "no" in Spotify can't bounce you back and forth.
+        guard autoStart, appActive, Date().timeIntervalSince(lastAutoAuthorize) > 60 else { return }
+        lastAutoAuthorize = Date()
+        authorize()
     }
 
     // MARK: Controls
@@ -144,14 +198,12 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     }
 
     nonisolated func appRemote(_ appRemote: SPTAppRemote, didFailConnectionAttemptWithError error: Error?) {
-        Task { @MainActor in
-            self.state = .disconnected
-            // An expired token is the usual cause; the card then offers "Connect Spotify".
-        }
+        Task { @MainActor in self.connectionFailed() }
     }
 
     nonisolated func appRemote(_ appRemote: SPTAppRemote, didDisconnectWithError error: Error?) {
-        Task { @MainActor in self.state = .disconnected }
+        // Also called when Car Dash lets go on purpose; connectionFailed() ignores that case.
+        Task { @MainActor in self.connectionFailed() }
     }
 
     // MARK: SPTAppRemotePlayerStateDelegate
@@ -167,6 +219,8 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     private func didConnect() {
         state = .connected
         lastError = nil
+        retries = 0
+        authorizing = false
         guard let remote = appRemote else { return }
         remote.playerAPI?.delegate = self
         remote.playerAPI?.subscribe(toPlayerState: { _, _ in })

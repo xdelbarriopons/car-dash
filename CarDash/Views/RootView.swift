@@ -47,10 +47,13 @@ struct RootView: View {
                     }
                 }
             }
-            .padding(.vertical, 8)
+            // Same gap above and below: the bottom safe area (home bar) is ignored so it isn't
+            // added to the bottom only, which made the dashboard sit off-centre.
+            .padding(.vertical, 10)
             .animation(.spring(duration: 0.35), value: screen)
             .animation(.spring(duration: 0.35), value: mapExpanded)
         }
+        .ignoresSafeArea(.container, edges: .vertical)
         .background(Wallpaper().ignoresSafeArea())
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)

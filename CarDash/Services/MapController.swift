@@ -21,6 +21,12 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
     @Published private(set) var nextSymbol = "arrow.up"
     @Published var message: String?
     @Published var voiceOn = true
+    /// Current speed in m/s (also during a test drive), or nil when unknown.
+    @Published private(set) var speed: Double?
+
+    /// Every position the map uses, real or simulated (speed limits and cameras listen here).
+    var onLocation: ((CLLocation) -> Void)?
+    private var hasCentered = false
 
     var simulate = false
     var useMetric = true
@@ -81,7 +87,8 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
         m.showsUserLocation = true
         m.showsCompass = false
         m.showsScale = false
-        m.pointOfInterestFilter = .includingAll
+        // Only what matters while driving, so the map stays calm.
+        m.pointOfInterestFilter = MKPointOfInterestFilter(including: [.gasStation, .evCharger, .parking])
         m.preferredConfiguration = Self.configuration(satellite: false)
         m.setUserTrackingMode(.follow, animated: false)
         mapView = m
@@ -94,7 +101,7 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
             c.showsTraffic = true
             return c
         }
-        let c = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .default)
+        let c = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
         c.showsTraffic = true
         return c
     }
@@ -112,7 +119,7 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
             updateCamera(loc, animated: true)
         } else {
             if let c = lastLocation?.coordinate ?? m.userLocation.location?.coordinate {
-                m.setCamera(MKMapCamera(lookingAtCenter: c, fromDistance: 1800, pitch: 0, heading: 0), animated: true)
+                m.setCamera(MKMapCamera(lookingAtCenter: c, fromDistance: Self.idleDistance, pitch: 0, heading: 0), animated: true)
             }
             m.setUserTrackingMode(.follow, animated: true)
         }
@@ -132,14 +139,18 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
         }
     }
 
-    /// A driving view: tilted, pointing where you're going, zooming out as you speed up.
+    /// How far the camera sits from the map when you're not on a route.
+    private static let idleDistance: CLLocationDistance = 650
+
+    /// A driving view: close in and tilted, pointing where you're going,
+    /// zooming out a little as you speed up (about 230 m parked, 400 m in town, 650 m on a motorway).
     private func updateCamera(_ loc: CLLocation, animated: Bool) {
         guard let m = mapView else { return }
         let heading = loc.course >= 0 ? loc.course : m.camera.heading
         let speed = max(loc.speed, 0)
-        let distance = 420 + min(speed, 35) * 20
-        let center = Self.move(loc.coordinate, by: distance * 0.22, bearing: heading)
-        let camera = MKMapCamera(lookingAtCenter: center, fromDistance: distance, pitch: 58, heading: heading)
+        let distance = 230 + min(speed, 36) * 12
+        let center = Self.move(loc.coordinate, by: distance * 0.18, bearing: heading)
+        let camera = MKMapCamera(lookingAtCenter: center, fromDistance: distance, pitch: 60, heading: heading)
         m.setCamera(camera, animated: animated)
     }
 
@@ -258,6 +269,14 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
 
     private func handle(_ loc: CLLocation) {
         lastLocation = loc
+        speed = loc.speed >= 0 ? loc.speed : nil
+        onLocation?(loc)
+        if !hasCentered, let m = mapView, !isGuiding {
+            hasCentered = true
+            m.setCamera(MKMapCamera(lookingAtCenter: loc.coordinate, fromDistance: Self.idleDistance, pitch: 0, heading: 0),
+                        animated: false)
+            m.setUserTrackingMode(.follow, animated: false)
+        }
         guard isGuiding else { return }
         progress(loc)
         if isGuiding && following && !overview { updateCamera(loc, animated: true) }
@@ -359,6 +378,9 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
             }
         }
     }
+
+    /// Spoken alerts from elsewhere in the app (speed cameras), with the same volume ducking.
+    func say(_ text: String) { speak(text) }
 
     private func speak(_ text: String) {
         guard voiceOn else { return }

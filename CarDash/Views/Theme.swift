@@ -3,31 +3,25 @@ import UIKit
 
 // MARK: Wallpaper
 
+/// The dashboard background: a deep charcoal gradient, slightly lighter at the top left,
+/// so the glass cards stand out without any colour competing with the map.
 struct Wallpaper: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
         MeshGradient(
             width: 3, height: 3,
             points: [
-                SIMD2<Float>(0, 0), SIMD2<Float>(0.55, 0), SIMD2<Float>(1, 0),
-                SIMD2<Float>(0, 0.5), SIMD2<Float>(0.62, 0.42), SIMD2<Float>(1, 0.55),
-                SIMD2<Float>(0, 1), SIMD2<Float>(0.45, 1), SIMD2<Float>(1, 1)
+                SIMD2<Float>(0, 0), SIMD2<Float>(0.5, 0), SIMD2<Float>(1, 0),
+                SIMD2<Float>(0, 0.5), SIMD2<Float>(0.55, 0.45), SIMD2<Float>(1, 0.5),
+                SIMD2<Float>(0, 1), SIMD2<Float>(0.5, 1), SIMD2<Float>(1, 1)
             ],
-            colors: scheme == .dark ? Self.night : Self.day
+            colors: Self.colors
         )
     }
 
-    private static let day: [Color] = [
-        Color(red: 0.16, green: 0.42, blue: 0.86), Color(red: 0.58, green: 0.88, blue: 0.82), Color(red: 0.80, green: 0.93, blue: 0.95),
-        Color(red: 0.20, green: 0.55, blue: 0.85), Color(red: 0.55, green: 0.86, blue: 0.86), Color(red: 0.62, green: 0.82, blue: 0.95),
-        Color(red: 0.12, green: 0.36, blue: 0.80), Color(red: 0.36, green: 0.62, blue: 0.92), Color(red: 0.14, green: 0.33, blue: 0.78)
-    ]
-
-    private static let night: [Color] = [
-        Color(red: 0.03, green: 0.10, blue: 0.24), Color(red: 0.04, green: 0.25, blue: 0.29), Color(red: 0.06, green: 0.18, blue: 0.27),
-        Color(red: 0.04, green: 0.14, blue: 0.30), Color(red: 0.05, green: 0.24, blue: 0.30), Color(red: 0.06, green: 0.13, blue: 0.33),
-        Color(red: 0.02, green: 0.07, blue: 0.20), Color(red: 0.05, green: 0.12, blue: 0.32), Color(red: 0.03, green: 0.06, blue: 0.22)
+    private static let colors: [Color] = [
+        Color(red: 0.17, green: 0.18, blue: 0.21), Color(red: 0.11, green: 0.12, blue: 0.14), Color(red: 0.08, green: 0.08, blue: 0.10),
+        Color(red: 0.11, green: 0.12, blue: 0.14), Color(red: 0.07, green: 0.07, blue: 0.09), Color(red: 0.05, green: 0.05, blue: 0.06),
+        Color(red: 0.07, green: 0.07, blue: 0.09), Color(red: 0.04, green: 0.04, blue: 0.05), Color(red: 0.02, green: 0.02, blue: 0.03)
     ]
 }
 

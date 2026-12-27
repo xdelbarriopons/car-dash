@@ -16,6 +16,10 @@ targets:
     platform: iOS
     sources:
       - path: CarDash
+      # Speed limits and cameras, generated on GitHub by tools/roaddata (not stored in git).
+      - path: RoadData
+        type: folder
+        optional: true
     dependencies:
       - package: SpotifyiOS
     info:

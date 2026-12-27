@@ -5,7 +5,9 @@ A landscape car dashboard for iPhone, laid out like CarPlay:
 - **Apple Maps** with live traffic and Car Dash's own turn-by-turn directions: a turn card, spoken directions that lower Spotify while they talk, automatic rerouting, and arrival times that account for traffic.
 - **Spotify** now playing, with play/pause/skip and your recent playlists.
 - **Phone** keypad, favourites and recents.
-- **Speed** on the map, and **weather** in the grid menu.
+- **Speed limits and speed cameras** (Waze-style): a limit sign beside your speed, your speed turning red when you're over, and a banner and voice warning before fixed cameras.
+- **Live traffic** on the map (Apple Maps), and traffic-aware arrival times.
+- **Weather** in the grid menu.
 
 It costs nothing: there are no map keys and no billing. GitHub builds it on its free Mac machines, and you install it from Linux with iloader.
 
@@ -83,6 +85,14 @@ If iloader asks you to sign in to Apple again, enter the 2FA code right after ta
 - **Phone:** keypad, favourites (**+** picks from your contacts) and recents. iOS doesn't let apps read the real call history, so recents are the calls you start from Car Dash.
 - **The screen stays on** while Car Dash is open.
 
+## Speed limits and cameras
+
+Each week, GitHub downloads the free OpenStreetMap data for the regions in `tools/roaddata/regions.txt` (Andorra, Catalonia, France and the UK), keeps only speed limits and speed cameras, and packs them into the app. The phone looks them up offline. UK limits show in mph on the sign, like the real ones.
+
+- **Driving elsewhere:** add the region's Geofabrik id to `regions.txt` (see download.geofabrik.de, e.g. `aragon` or `midi-pyrenees`), push, and reinstall. Bigger regions make a bigger app.
+- **OpenStreetMap is mapped by volunteers.** Some roads have no limit (then no sign shows) and some cameras may be missing or outdated. Always follow the road signs.
+- **Legality:** apps warning of fixed cameras are legal in Spain. In France, apps may only warn of wider "danger zones", not exact cameras, so French cameras are left out of the data (`nocameras` in `regions.txt`); French speed limits are still included. Fixed-camera alerts are legal in the UK. Radar *detectors* (devices that sense radar) are illegal in both.
+
 ## What's in the project
 
 ```
@@ -91,6 +101,7 @@ project.yml                     Xcode project description (XcodeGen runs on GitH
 CarDash/App                     App start-up and lifecycle
 CarDash/Services                Map and turn-by-turn, place search, Spotify, location, weather, settings and Keychain
 CarDash/Views                   Dashboard, dock, map panel, music, weather, phone, launcher, settings
+tools/roaddata                  Builds the offline speed limit and camera data from OpenStreetMap
 ```
 
-Requires iOS 18 or later. Uses Apple MapKit (free) and Spotify iOS SDK 5.0.1. Weather data by Open-Meteo.com.
+Requires iOS 18 or later. Uses Apple MapKit (free) and Spotify iOS SDK 5.0.1. Weather data by Open-Meteo.com. Speed limits and cameras © OpenStreetMap contributors (ODbL).

@@ -14,12 +14,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  roaddata:
+    # Speed limits and speed cameras from OpenStreetMap, rebuilt once a week (Linux is quick for this).
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Which week is it
+        id: week
+        run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Reuse this week's data
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: RoadData
+          key: roaddata-${{ hashFiles('tools/roaddata/*') }}-${{ steps.week.outputs.week }}
+
+      - name: Build speed limit and camera data
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+          bash tools/roaddata/build.sh
+
+      - name: Hand the data to the iPhone build
+        uses: actions/upload-artifact@v4
+        with:
+          name: roaddata
+          path: RoadData
+          retention-days: 7
+
   build:
+    needs: roaddata
     # Intel Macs: Apple-chip builders are often full on GitHub's free tier.
     runs-on: macos-26-intel
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+
+      - name: Get the speed limit and camera data
+        uses: actions/download-artifact@v4
+        with:
+          name: roaddata
+          path: RoadData
 
       - name: Use the newest stable Xcode
         uses: maxim-lobanov/setup-xcode@v1

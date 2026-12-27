@@ -1,0 +1,8 @@
+# OpenStreetMap regions to pack into the app (Geofabrik ids), one per line.
+# Speed limits and cameras only work inside these areas.
+# Add "nocameras" after an id to leave out its speed cameras:
+# France only allows apps to warn of wide "danger zones", not exact camera positions.
+andorra
+cataluna
+france nocameras
+united-kingdom

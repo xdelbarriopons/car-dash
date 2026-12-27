@@ -8,6 +8,7 @@ struct CarDashApp: App {
     @StateObject private var weather = WeatherService()
     @StateObject private var spotify = SpotifyController()
     @StateObject private var maps = MapController()
+    @StateObject private var road = RoadInfo()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -18,6 +19,7 @@ struct CarDashApp: App {
                 .environmentObject(weather)
                 .environmentObject(spotify)
                 .environmentObject(maps)
+                .environmentObject(road)
                 .onAppear(perform: start)
                 .onOpenURL { url in _ = spotify.handle(url: url) }
                 .onReceive(location.$location) { loc in
@@ -28,11 +30,10 @@ struct CarDashApp: App {
                     switch newPhase {
                     case .active:
                         UIApplication.shared.isIdleTimerDisabled = true
-                        spotify.connect()
+                        spotify.appBecameActive()
                     case .background:
-                        // Spotify asks apps to let go when they leave the screen.
                         // Navigation keeps running in the background.
-                        spotify.disconnect()
+                        spotify.appWentBackground()
                     default:
                         break
                     }
@@ -47,8 +48,16 @@ struct CarDashApp: App {
         maps.useMetric = settings.useMetric
         maps.voiceOn = settings.voiceGuidance
         maps.attach(location)
+
+        // Speed limits and cameras follow every position the map uses, real or simulated.
+        let roadInfo = road
+        let mapController = maps
+        roadInfo.camerasEnabled = settings.cameraAlerts
+        mapController.onLocation = { loc in roadInfo.update(loc) }
+        roadInfo.onCameraAhead = { mapController.say("Speed camera ahead.") }
+        spotify.autoStart = settings.autoStartSpotify
         spotify.configure(clientID: settings.spotifyClientID)
         location.start()
-        spotify.connect()
+        spotify.appBecameActive()
     }
 }

@@ -67,6 +67,15 @@ final class AppSettings: ObservableObject {
     @Published var useMetric: Bool {
         didSet { UserDefaults.standard.set(useMetric, forKey: "useMetric") }
     }
+    @Published var autoStartSpotify: Bool {
+        didSet { UserDefaults.standard.set(autoStartSpotify, forKey: "autoStartSpotify") }
+    }
+    @Published var showSpeedLimit: Bool {
+        didSet { UserDefaults.standard.set(showSpeedLimit, forKey: "showSpeedLimit") }
+    }
+    @Published var cameraAlerts: Bool {
+        didSet { UserDefaults.standard.set(cameraAlerts, forKey: "cameraAlerts") }
+    }
     @Published var voiceGuidance: Bool {
         didSet { UserDefaults.standard.set(voiceGuidance, forKey: "voiceGuidance") }
     }
@@ -87,6 +96,9 @@ final class AppSettings: ObservableObject {
         let d = UserDefaults.standard
         spotifyClientID = Keychain.get("spotifyClientID") ?? ""
         useMetric = d.object(forKey: "useMetric") as? Bool ?? true
+        autoStartSpotify = d.object(forKey: "autoStartSpotify") as? Bool ?? true
+        showSpeedLimit = d.object(forKey: "showSpeedLimit") as? Bool ?? true
+        cameraAlerts = d.object(forKey: "cameraAlerts") as? Bool ?? true
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         simulateDriving = d.bool(forKey: "simulateDriving")
         favourites = Self.load("favourites") ?? []

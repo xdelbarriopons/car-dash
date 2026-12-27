@@ -6,6 +6,7 @@ struct SettingsScreen: View {
     @EnvironmentObject private var maps: MapController
     @EnvironmentObject private var spotify: SpotifyController
     @EnvironmentObject private var weather: WeatherService
+    @EnvironmentObject private var road: RoadInfo
 
     @State private var clientID = ""
     @State private var copied: String?
@@ -23,6 +24,8 @@ struct SettingsScreen: View {
                     spotify.configure(clientID: settings.spotifyClientID)
                 }
                 .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty)
+                Toggle("Start Spotify automatically", isOn: $settings.autoStartSpotify)
+                    .onChange(of: settings.autoStartSpotify) { _, on in spotify.autoStart = on }
                 copyRow("Redirect URI", SpotifyController.redirectURL.absoluteString)
                 copyRow("Bundle ID", bundleID)
                 HStack {
@@ -38,7 +41,7 @@ struct SettingsScreen: View {
             } header: {
                 Text("Spotify")
             } footer: {
-                Text("Paste the Redirect URI and Bundle ID into your app on developer.spotify.com.")
+                Text("When Spotify is asleep or its login has run out, Car Dash opens it for a second, starts your music and comes back. Paste the Redirect URI and Bundle ID into your app on developer.spotify.com.")
             }
 
             Section {
@@ -49,12 +52,17 @@ struct SettingsScreen: View {
                     }
                 Toggle("Spoken directions", isOn: $settings.voiceGuidance)
                     .onChange(of: settings.voiceGuidance) { _, on in maps.voiceOn = on }
+                Toggle("Show speed limits", isOn: $settings.showSpeedLimit)
+                Toggle("Speed camera alerts", isOn: $settings.cameraAlerts)
+                    .onChange(of: settings.cameraAlerts) { _, on in road.camerasEnabled = on }
                 Toggle("Simulate driving along routes", isOn: $settings.simulateDriving)
                     .onChange(of: settings.simulateDriving) { _, on in maps.simulate = on }
             } header: {
                 Text("Driving")
             } footer: {
-                Text("Simulation moves you along the route without driving, so you can test navigation at home.")
+                Text(road.hasData
+                     ? "Speed limits and fixed speed cameras come from OpenStreetMap (Andorra, Catalonia, France and the UK), may be incomplete, and are refreshed weekly with each build. French camera positions are left out, because France only allows apps to warn of wider danger zones. Always follow the road signs. Simulation moves you along a route without driving, so you can test at home."
+                     : "This build has no speed limit data. Simulation moves you along a route without driving, so you can test at home.")
             }
 
             Section("Phone") {
@@ -64,7 +72,7 @@ struct SettingsScreen: View {
 
             Section("About") {
                 Text("Car Dash \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
-                Text("Weather data by Open-Meteo.com (CC BY 4.0). Maps, search and directions by Apple Maps.")
+                Text("Weather data by Open-Meteo.com (CC BY 4.0). Maps, search and directions by Apple Maps. Speed limits and cameras © OpenStreetMap contributors (ODbL).")
                     .foregroundStyle(.secondary)
             }
         }
