@@ -113,7 +113,7 @@ struct MusicCard: View {
     private var nowPlaying: some View {
         VStack(spacing: 6) {
             HStack(spacing: 14) {
-                Artwork(image: spotify.artwork, size: 84)
+                Artwork(image: spotify.artwork, size: 92)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(spotify.title)
                         .font(.title3.weight(.bold))
@@ -134,8 +134,6 @@ struct MusicCard: View {
                 if g.translation.width < -50 { spotify.next() }
                 if g.translation.width > 50 { spotify.previous() }
             })
-
-            SongProgress(showTimes: false)
 
             HStack {
                 ControlButton(symbol: "backward.fill", size: 28) { spotify.previous() }

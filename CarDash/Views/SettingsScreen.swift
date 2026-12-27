@@ -44,6 +44,14 @@ struct SettingsScreen: View {
             }
 
             Section {
+                WallpaperPicker()
+            } header: {
+                Text("Background")
+            } footer: {
+                Text("Song artwork uses the cover of whatever is playing, blurred.")
+            }
+
+            Section {
                 Toggle("Kilometres", isOn: $settings.useMetric)
                     .onChange(of: settings.useMetric) { _, on in maps.useMetric = on }
                 Picker("Map colours", selection: $settings.mapAppearance) {

@@ -1,7 +1,9 @@
 import SwiftUI
 
 enum Screen: Hashable {
-    case home, music, phone, settings
+    case home       // the dashboard: map and Spotify side by side
+    case map        // the map across the whole screen
+    case music, phone, settings
 }
 
 /// Full-screen searches that open over everything, above the keyboard.
@@ -11,8 +13,9 @@ enum SearchPage: Hashable {
 
 struct RootView: View {
     @State private var screen: Screen = .home
-    @State private var mapExpanded = false
     @State private var searchPage: SearchPage?
+
+    private var onDashboard: Bool { screen == .home || screen == .map }
 
     var body: some View {
         ZStack {
@@ -26,17 +29,19 @@ struct RootView: View {
                         // The dashboard stays loaded underneath every other screen,
                         // so the map and any route keep running.
                         HStack(spacing: 12) {
-                            MapPanel(expanded: $mapExpanded, openSearch: { searchPage = .places })
-                            if !mapExpanded {
+                            MapPanel(expanded: Binding(get: { screen == .map },
+                                                       set: { screen = $0 ? .map : .home }),
+                                     openSearch: { searchPage = .places })
+                            if screen != .map {
                                 MusicCard(open: { screen = .music }, openSettings: { screen = .settings })
                                     .frame(width: side)
                                     .transition(.move(edge: .trailing).combined(with: .opacity))
                             }
                         }
-                        .opacity(screen == .home ? 1 : 0)
-                        .allowsHitTesting(screen == .home)
+                        .opacity(onDashboard ? 1 : 0)
+                        .allowsHitTesting(onDashboard)
 
-                        if screen != .home {
+                        if !onDashboard {
                             Group {
                                 switch screen {
                                 case .music:
@@ -44,7 +49,7 @@ struct RootView: View {
                                                 openSearch: { searchPage = .music })
                                 case .phone: PhoneScreen()
                                 case .settings: SettingsScreen()
-                                case .home: EmptyView()
+                                case .home, .map: EmptyView()
                                 }
                             }
                             .transition(.opacity.combined(with: .scale(scale: 0.98)))
@@ -55,7 +60,6 @@ struct RootView: View {
                 // added to the bottom only, which made the dashboard sit off-centre.
                 .padding(.vertical, 10)
                 .animation(.spring(duration: 0.35), value: screen)
-                .animation(.spring(duration: 0.35), value: mapExpanded)
             }
             .ignoresSafeArea(.container, edges: .vertical)
             // The keyboard never squashes the dashboard; searches open in their own page instead.

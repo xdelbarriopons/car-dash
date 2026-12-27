@@ -79,6 +79,10 @@ final class AppSettings: ObservableObject {
     @Published var voiceGuidance: Bool {
         didSet { UserDefaults.standard.set(voiceGuidance, forKey: "voiceGuidance") }
     }
+    /// "artwork" (blurred cover of the song playing), "graphite" or "black".
+    @Published var wallpaper: String {
+        didSet { UserDefaults.standard.set(wallpaper, forKey: "wallpaper") }
+    }
     @Published var mapAppearance: String {
         didSet { UserDefaults.standard.set(mapAppearance, forKey: "mapAppearance") }
     }
@@ -105,6 +109,7 @@ final class AppSettings: ObservableObject {
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         simulateDriving = d.bool(forKey: "simulateDriving")
         mapAppearance = d.string(forKey: "mapAppearance") ?? "auto"
+        wallpaper = d.string(forKey: "wallpaper") ?? "artwork"
         favourites = Self.load("favourites") ?? []
         recents = Self.load("recents") ?? []
         recentPlaces = Self.load("recentPlaces") ?? []

@@ -8,7 +8,8 @@ A landscape car dashboard for iPhone, laid out like CarPlay:
 - **Speed limits and speed cameras** (Waze-style): a limit sign beside your speed, your speed turning red when you're over, and a banner and voice warning before fixed cameras.
 - **Live traffic** on the map (Apple Maps), and traffic-aware arrival times.
 - **Music screen:** big now playing with a progress bar you can drag, shuffle, repeat and like, your Spotify home as a grid of covers, and **Spotify search** (songs, artists, albums, playlists).
-- **Clean black wallpaper** behind light glass cards. The map is light by day and dark after sunset (change it in Settings).
+- **Background** from the cover of the song playing, blurred (or graphite or black in Settings), behind light glass cards.
+- **Dock:** Dashboard (map and Spotify), full-screen Map, Music, Phone, and the gear for Settings. The map is light by day and dark after sunset (change it in Settings).
 - **Swipe the song** on the dashboard left or right to skip.
 
 It costs nothing: there are no map keys and no billing. GitHub builds it on its free Mac machines, and you install it from Linux with iloader.

@@ -109,10 +109,15 @@ struct PhoneScreen: View {
             if settings.recents.isEmpty { tab = .contacts }
         }
         .onChange(of: tab) { _, newTab in
-            if newTab == .contacts && book.contacts.isEmpty { book.load() }
+            if newTab == .contacts && book.access == .allowed && book.contacts.isEmpty { book.load() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            // Back from Settings: pick up the new permission straight away.
+            book.refreshAccess()
+            if tab == .contacts && book.access == .allowed && book.contacts.isEmpty { book.load() }
         }
         .task {
-            if tab == .contacts { book.load() }
+            if tab == .contacts && book.access == .allowed { book.load() }
         }
     }
 
@@ -187,16 +192,17 @@ struct PhoneScreen: View {
             case .denied:
                 VStack(spacing: 14) {
                     emptyState("person.crop.circle.badge.xmark", "Contacts are off for Car Dash",
-                                "Turn them on in Settings › Apps › Car Dash › Contacts.")
-                    BigButton(title: "Open Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    }
+                                "Turn them on: Open Settings, then Contacts › Full Access.")
+                    BigButton(title: "Open Settings") { openSettings() }
                 }
             case .unknown where !book.loading:
                 VStack(spacing: 14) {
                     emptyState("person.2.fill", "Show your contacts here",
-                                "Car Dash needs permission to list the people you can call.")
-                    BigButton(title: "Allow Contacts") { book.load() }
+                                "Tap Open Settings, then Contacts › Full Access. iOS's own pop-up doesn't fit sideways, so Settings is the easy way.")
+                    HStack(spacing: 10) {
+                        BigButton(title: "Open Settings") { openSettings() }
+                        BigButton(title: "Ask here", color: Color.raised, textColor: Color.primary) { book.load() }
+                    }
                 }
             default:
                 VStack(spacing: 8) {
@@ -306,6 +312,10 @@ struct PhoneScreen: View {
                 }
             }
         }
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
     private var callMark: some View {

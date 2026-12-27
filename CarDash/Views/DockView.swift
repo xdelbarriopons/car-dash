@@ -5,22 +5,25 @@ struct DockView: View {
     @Binding var screen: Screen
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             TimelineView(.everyMinute) { context in
                 Text(context.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
             }
             BatteryIcon()
-                .padding(.bottom, 4)
+                .padding(.bottom, 2)
 
-            dockButton(.maps, .home)
-            dockButton(.music, .music)
-            dockButton(.phone, .phone)
+            VStack(spacing: 10) {
+                dockButton(.home, .home, "Dashboard")
+                dockButton(.maps, .map, "Map")
+                dockButton(.music, .music, "Music")
+                dockButton(.phone, .phone, "Phone")
+            }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
 
             Button {
                 screen = screen == .settings ? .home : .settings
@@ -28,32 +31,33 @@ struct DockView: View {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 64, height: 52)
+                    .frame(width: 60, height: 46)
                     .background(screen == .settings ? Color.white.opacity(0.55) : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(PressStyle())
             .accessibilityLabel("Settings")
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
         .padding(.horizontal, 10)
         .frame(width: 88)
         .frame(maxHeight: .infinity)
         .glassCard(32)
     }
 
-    private func dockButton(_ style: TileStyle, _ target: Screen) -> some View {
+    private func dockButton(_ style: TileStyle, _ target: Screen, _ name: String) -> some View {
         Button {
             screen = target
         } label: {
-            AppTile(style: style, size: 56)
+            AppTile(style: style, size: 50)
                 .padding(3)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
                         .strokeBorder(Color(red: 0.35, green: 0.75, blue: 1.0), lineWidth: screen == target ? 3 : 0)
                 )
         }
         .buttonStyle(PressStyle())
+        .accessibilityLabel(name)
     }
 }
 
