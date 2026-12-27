@@ -40,7 +40,8 @@ targets:
         UIBackgroundModes:
           - location
           - audio
-        NSLocationWhenInUseUsageDescription: Car Dash shows where you are, your speed and the local weather.
+        NSLocationWhenInUseUsageDescription: Car Dash shows where you are, your speed and the speed limit.
+        NSContactsUsageDescription: Car Dash shows your contacts in big buttons so you can call them while driving.
         NSLocationAlwaysAndWhenInUseUsageDescription: Lets turn-by-turn directions keep going when the screen is off or you switch apps.
         LSApplicationQueriesSchemes:
           - spotify

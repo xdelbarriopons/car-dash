@@ -23,17 +23,17 @@ struct DockView: View {
             Spacer(minLength: 4)
 
             Button {
-                screen = screen == .apps ? .home : .apps
+                screen = screen == .settings ? .home : .settings
             } label: {
-                Image(systemName: "square.grid.3x3.fill")
+                Image(systemName: "gearshape.fill")
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 64, height: 52)
-                    .background(screen == .apps ? Color.white.opacity(0.55) : Color.clear,
+                    .background(screen == .settings ? Color.white.opacity(0.55) : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(PressStyle())
-            .accessibilityLabel("All apps")
+            .accessibilityLabel("Settings")
         }
         .padding(.vertical, 16)
         .padding(.horizontal, 10)

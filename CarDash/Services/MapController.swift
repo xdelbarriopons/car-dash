@@ -31,6 +31,10 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
     var simulate = false
     var useMetric = true
 
+    /// Map colours: "auto" follows the sun where you are, or "light" / "dark".
+    var appearance = "auto" { didSet { applyAppearance() } }
+    private var lastAppearanceCheck = Date.distantPast
+
     private(set) var mapView: MKMapView?
     private var cancellables = Set<AnyCancellable>()
     private weak var locationService: LocationService?
@@ -92,6 +96,7 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
         m.preferredConfiguration = Self.configuration(satellite: false)
         m.setUserTrackingMode(.follow, animated: false)
         mapView = m
+        applyAppearance()
         return m
     }
 
@@ -104,6 +109,43 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
         let c = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
         c.showsTraffic = true
         return c
+    }
+
+    /// Light map by day, dark map after sunset (like CarPlay), unless chosen in Settings.
+    func applyAppearance() {
+        lastAppearanceCheck = Date()
+        guard let m = mapView else { return }
+        let dark: Bool
+        switch appearance {
+        case "light": dark = false
+        case "dark": dark = true
+        default:
+            if let c = lastLocation?.coordinate {
+                dark = Self.sunElevation(at: Date(), latitude: c.latitude, longitude: c.longitude) < -3
+            } else {
+                let hour = Calendar.current.component(.hour, from: Date())
+                dark = hour < 7 || hour >= 19
+            }
+        }
+        let style: UIUserInterfaceStyle = dark ? .dark : .light
+        if m.overrideUserInterfaceStyle != style { m.overrideUserInterfaceStyle = style }
+    }
+
+    /// The sun's height above the horizon in degrees (standard approximation, good to about a degree).
+    static func sunElevation(at date: Date, latitude: Double, longitude: Double) -> Double {
+        let rad = Double.pi / 180
+        let days = date.timeIntervalSince1970 / 86_400 + 2_440_587.5 - 2_451_545.0
+        let meanLongitude = (280.460 + 0.9856474 * days).truncatingRemainder(dividingBy: 360)
+        let anomaly = (357.528 + 0.9856003 * days).truncatingRemainder(dividingBy: 360) * rad
+        let eclipticLongitude = (meanLongitude + 1.915 * sin(anomaly) + 0.020 * sin(2 * anomaly)) * rad
+        let obliquity = (23.439 - 0.0000004 * days) * rad
+        let declination = asin(sin(obliquity) * sin(eclipticLongitude))
+        let rightAscension = atan2(cos(obliquity) * sin(eclipticLongitude), cos(eclipticLongitude))
+        let siderealTime = (280.46061837 + 360.98564736629 * days + longitude).truncatingRemainder(dividingBy: 360) * rad
+        let hourAngle = siderealTime - rightAscension
+        let lat = latitude * rad
+        let elevation = asin(sin(lat) * sin(declination) + cos(lat) * cos(declination) * cos(hourAngle))
+        return elevation / rad
     }
 
     func toggleSatellite() {
@@ -269,6 +311,7 @@ final class MapController: NSObject, ObservableObject, MKMapViewDelegate, AVSpee
 
     private func handle(_ loc: CLLocation) {
         lastLocation = loc
+        if Date().timeIntervalSince(lastAppearanceCheck) > 60 { applyAppearance() }
         speed = loc.speed >= 0 ? loc.speed : nil
         onLocation?(loc)
         if !hasCentered, let m = mapView, !isGuiding {

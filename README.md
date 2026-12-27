@@ -7,7 +7,9 @@ A landscape car dashboard for iPhone, laid out like CarPlay:
 - **Phone** keypad, favourites and recents.
 - **Speed limits and speed cameras** (Waze-style): a limit sign beside your speed, your speed turning red when you're over, and a banner and voice warning before fixed cameras.
 - **Live traffic** on the map (Apple Maps), and traffic-aware arrival times.
-- **Weather** in the grid menu.
+- **Music screen:** big now playing with a progress bar you can drag, shuffle, repeat and like, your Spotify home as a grid of covers, and **Spotify search** (songs, artists, albums, playlists).
+- **Clean black wallpaper** behind light glass cards. The map is light by day and dark after sunset (change it in Settings).
+- **Swipe the song** on the dashboard left or right to skip.
 
 It costs nothing: there are no map keys and no billing. GitHub builds it on its free Mac machines, and you install it from Linux with iloader.
 
@@ -64,7 +66,7 @@ If iloader asks you to sign in to Apple again, enter the 2FA code right after ta
    - **Redirect URI:** `cardash://spotify-login`
    - **APIs used:** tick **iOS**
 2. In the app's **Settings**, add the **Bundle ID** that Car Dash shows in its Settings screen under *iOS app bundles*.
-3. Copy the **Client ID**. In Car Dash, open the grid button, then **Settings**, paste it, and tap **Save Client ID** and then **Connect Spotify**.
+3. In the app's settings, make sure both **iOS** and **Web API** are ticked (Web API is used for music search). Copy the **Client ID**. In Car Dash, tap the gear at the bottom of the dock to open **Settings**, paste it, and tap **Save Client ID** and then **Connect Spotify**.
 
 ## 4. Open it automatically in the car
 
@@ -82,7 +84,7 @@ If iloader asks you to sign in to Apple again, enter the 2FA code right after ta
   - The voice lowers Spotify's volume while it speaks. Directions keep going with the screen off, and iOS shows a blue location pill meanwhile.
   - **Settings › Simulate driving along routes** lets you test a route at home without moving.
 - **Spotify:** the big card has large ◀◀ ▶ ▶▶ buttons and tabs for your Spotify rows (recently played, your playlists, made for you…). Tap a cover to play it. Car Dash stays connected while it's on screen. If Spotify's login has expired (about hourly), tap **Connect Spotify**, which flips to Spotify and back.
-- **Phone:** keypad, favourites (**+** picks from your contacts) and recents. iOS doesn't let apps read the real call history, so recents are the calls you start from Car Dash.
+- **Phone:** keypad, plus Recents and your Contacts as big buttons. iOS doesn't let apps read the real call history, so recents are the calls you start from Car Dash.
 - **The screen stays on** while Car Dash is open.
 
 ## Speed limits and cameras
@@ -99,9 +101,9 @@ Each week, GitHub downloads the free OpenStreetMap data for the regions in `tool
 project.yml                     Xcode project description (XcodeGen runs on GitHub)
 .github/workflows/build.yml     Cloud build → unsigned CarDash.ipa in Releases
 CarDash/App                     App start-up and lifecycle
-CarDash/Services                Map and turn-by-turn, place search, Spotify, location, weather, settings and Keychain
-CarDash/Views                   Dashboard, dock, map panel, music, weather, phone, launcher, settings
+CarDash/Services                Map and turn-by-turn, place and music search, Spotify, speed limits, location, settings and Keychain
+CarDash/Views                   Dashboard, dock, map panel, music, search pages, phone, settings
 tools/roaddata                  Builds the offline speed limit and camera data from OpenStreetMap
 ```
 
-Requires iOS 18 or later. Uses Apple MapKit (free) and Spotify iOS SDK 5.0.1. Weather data by Open-Meteo.com. Speed limits and cameras © OpenStreetMap contributors (ODbL).
+Requires iOS 18 or later. Uses Apple MapKit (free) and Spotify iOS SDK 5.0.1. Speed limits and cameras © OpenStreetMap contributors (ODbL).

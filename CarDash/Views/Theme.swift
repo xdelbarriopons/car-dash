@@ -1,31 +1,19 @@
 import SwiftUI
 import UIKit
 
-// MARK: Wallpaper
+// MARK: Background and cards
 
-/// The dashboard background: a deep charcoal gradient, slightly lighter at the top left,
-/// so the glass cards stand out without any colour competing with the map.
+/// A clean, near-black wallpaper behind the dashboard (the app itself stays in light mode).
 struct Wallpaper: View {
-    var body: some View {
-        MeshGradient(
-            width: 3, height: 3,
-            points: [
-                SIMD2<Float>(0, 0), SIMD2<Float>(0.5, 0), SIMD2<Float>(1, 0),
-                SIMD2<Float>(0, 0.5), SIMD2<Float>(0.55, 0.45), SIMD2<Float>(1, 0.5),
-                SIMD2<Float>(0, 1), SIMD2<Float>(0.5, 1), SIMD2<Float>(1, 1)
-            ],
-            colors: Self.colors
-        )
-    }
-
-    private static let colors: [Color] = [
-        Color(red: 0.17, green: 0.18, blue: 0.21), Color(red: 0.11, green: 0.12, blue: 0.14), Color(red: 0.08, green: 0.08, blue: 0.10),
-        Color(red: 0.11, green: 0.12, blue: 0.14), Color(red: 0.07, green: 0.07, blue: 0.09), Color(red: 0.05, green: 0.05, blue: 0.06),
-        Color(red: 0.07, green: 0.07, blue: 0.09), Color(red: 0.04, green: 0.04, blue: 0.05), Color(red: 0.02, green: 0.02, blue: 0.03)
-    ]
+    var body: some View { Color(red: 0.05, green: 0.05, blue: 0.06) }
 }
 
-// MARK: Glass cards
+extension Color {
+    /// A light button or row sitting on a glass card.
+    static let raised = Color.white.opacity(0.35)
+    /// A result row on the search page.
+    static let card = Color.white.opacity(0.55)
+}
 
 extension View {
     func glassCard(_ radius: CGFloat = 30, thick: Bool = false) -> some View {

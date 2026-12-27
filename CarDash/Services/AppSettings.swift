@@ -79,6 +79,9 @@ final class AppSettings: ObservableObject {
     @Published var voiceGuidance: Bool {
         didSet { UserDefaults.standard.set(voiceGuidance, forKey: "voiceGuidance") }
     }
+    @Published var mapAppearance: String {
+        didSet { UserDefaults.standard.set(mapAppearance, forKey: "mapAppearance") }
+    }
     @Published var simulateDriving: Bool {
         didSet { UserDefaults.standard.set(simulateDriving, forKey: "simulateDriving") }
     }
@@ -101,6 +104,7 @@ final class AppSettings: ObservableObject {
         cameraAlerts = d.object(forKey: "cameraAlerts") as? Bool ?? true
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         simulateDriving = d.bool(forKey: "simulateDriving")
+        mapAppearance = d.string(forKey: "mapAppearance") ?? "auto"
         favourites = Self.load("favourites") ?? []
         recents = Self.load("recents") ?? []
         recentPlaces = Self.load("recentPlaces") ?? []

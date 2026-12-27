@@ -5,7 +5,6 @@ struct SettingsScreen: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var maps: MapController
     @EnvironmentObject private var spotify: SpotifyController
-    @EnvironmentObject private var weather: WeatherService
     @EnvironmentObject private var road: RoadInfo
 
     @State private var clientID = ""
@@ -41,15 +40,18 @@ struct SettingsScreen: View {
             } header: {
                 Text("Spotify")
             } footer: {
-                Text("When Spotify is asleep or its login has run out, Car Dash opens it for a second, starts your music and comes back. Paste the Redirect URI and Bundle ID into your app on developer.spotify.com.")
+                Text("When Spotify is asleep or its login has run out, Car Dash opens it for a second and comes back. Paste the Redirect URI and Bundle ID into your app on developer.spotify.com, and tick both iOS and Web API there (Web API is used for search).")
             }
 
             Section {
-                Toggle("Kilometres and °C", isOn: $settings.useMetric)
-                    .onChange(of: settings.useMetric) { _, on in
-                        weather.refreshSoon()
-                        maps.useMetric = on
-                    }
+                Toggle("Kilometres", isOn: $settings.useMetric)
+                    .onChange(of: settings.useMetric) { _, on in maps.useMetric = on }
+                Picker("Map colours", selection: $settings.mapAppearance) {
+                    Text("Automatic").tag("auto")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .onChange(of: settings.mapAppearance) { _, value in maps.appearance = value }
                 Toggle("Spoken directions", isOn: $settings.voiceGuidance)
                     .onChange(of: settings.voiceGuidance) { _, on in maps.voiceOn = on }
                 Toggle("Show speed limits", isOn: $settings.showSpeedLimit)
@@ -61,7 +63,7 @@ struct SettingsScreen: View {
                 Text("Driving")
             } footer: {
                 Text(road.hasData
-                     ? "Speed limits and fixed speed cameras come from OpenStreetMap (Andorra, Catalonia, France and the UK), may be incomplete, and are refreshed weekly with each build. French camera positions are left out, because France only allows apps to warn of wider danger zones. Always follow the road signs. Simulation moves you along a route without driving, so you can test at home."
+                     ? "Speed limits and fixed speed cameras come from OpenStreetMap (Andorra, Catalonia, France and the UK), may be incomplete, and are refreshed weekly with each build. French camera positions are left out, because France only allows apps to warn of wider danger zones. Always follow the road signs. Automatic map colours switch to dark after sunset. Simulation moves you along a route without driving, so you can test at home."
                      : "This build has no speed limit data. Simulation moves you along a route without driving, so you can test at home.")
             }
 
@@ -72,7 +74,7 @@ struct SettingsScreen: View {
 
             Section("About") {
                 Text("Car Dash \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
-                Text("Weather data by Open-Meteo.com (CC BY 4.0). Maps, search and directions by Apple Maps. Speed limits and cameras © OpenStreetMap contributors (ODbL).")
+                Text("Maps, search and directions by Apple Maps. Speed limits and cameras © OpenStreetMap contributors (ODbL).")
                     .foregroundStyle(.secondary)
             }
         }

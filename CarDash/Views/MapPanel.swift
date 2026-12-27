@@ -16,7 +16,7 @@ struct MapPanel: View {
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var road: RoadInfo
     @Binding var expanded: Bool
-    @State private var searching = false
+    let openSearch: () -> Void
     @State private var showTools = false
     @State private var hideTask: Task<Void, Never>?
 
@@ -39,12 +39,6 @@ struct MapPanel: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(.white.opacity(0.35), lineWidth: 1))
         .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
-        .sheet(isPresented: $searching) {
-            SearchSheet()
-                .environmentObject(maps)
-                .environmentObject(settings)
-                .environmentObject(location)
-        }
     }
 
     private var overlays: some View {
@@ -53,7 +47,7 @@ struct MapPanel: View {
                 if maps.isGuiding {
                     TurnCard()
                 } else {
-                    CircleButton("magnifyingglass", size: 56) { searching = true }
+                    CircleButton("magnifyingglass", size: 56, action: openSearch)
                         .accessibilityLabel("Search for a destination")
                 }
                 Spacer(minLength: 0)

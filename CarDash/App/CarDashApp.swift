@@ -5,7 +5,6 @@ import UIKit
 struct CarDashApp: App {
     @StateObject private var settings = AppSettings()
     @StateObject private var location = LocationService()
-    @StateObject private var weather = WeatherService()
     @StateObject private var spotify = SpotifyController()
     @StateObject private var maps = MapController()
     @StateObject private var road = RoadInfo()
@@ -16,16 +15,12 @@ struct CarDashApp: App {
             RootView()
                 .environmentObject(settings)
                 .environmentObject(location)
-                .environmentObject(weather)
                 .environmentObject(spotify)
                 .environmentObject(maps)
                 .environmentObject(road)
                 .onAppear(perform: start)
                 .onOpenURL { url in _ = spotify.handle(url: url) }
-                .onReceive(location.$location) { loc in
-                    guard let loc else { return }
-                    Task { await weather.update(for: loc, metric: settings.useMetric) }
-                }
+                .preferredColorScheme(.light)
                 .onChange(of: phase) { _, newPhase in
                     switch newPhase {
                     case .active:
@@ -47,6 +42,7 @@ struct CarDashApp: App {
         maps.simulate = settings.simulateDriving
         maps.useMetric = settings.useMetric
         maps.voiceOn = settings.voiceGuidance
+        maps.appearance = settings.mapAppearance
         maps.attach(location)
 
         // Speed limits and cameras follow every position the map uses, real or simulated.

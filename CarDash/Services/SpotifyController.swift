@@ -32,6 +32,24 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     @Published var sections: [SpotifySection] = []
     @Published var loadingSections = false
 
+    // Playback details for the full music screen.
+    @Published private(set) var positionMs = 0          // where the song was at `positionAt`
+    @Published private(set) var positionAt = Date()
+    @Published private(set) var durationMs = 0
+    @Published private(set) var shuffling = false
+    @Published private(set) var repeatMode = 0          // 0 off, 1 this song, 2 playlist/album
+    @Published private(set) var liked = false
+    @Published private(set) var canLike = false
+
+    /// How far into the song we are right now, counting on between Spotify's updates.
+    func position(at date: Date) -> Int {
+        let elapsed = isPaused ? 0 : Int(date.timeIntervalSince(positionAt) * 1000)
+        return min(durationMs, max(0, positionMs + elapsed))
+    }
+
+    /// The Spotify login, for search (it only lasts about an hour; Spotify renews it when it wakes).
+    var accessToken: String? { appRemote?.connectionParameters.accessToken ?? token }
+
     /// Every playlist or album from every section, without repeats.
     var shortcuts: [SpotifyShortcut] {
         var seen = Set<String>()
@@ -169,6 +187,8 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     func togglePlay() {
         guard let api = appRemote?.playerAPI, state == .connected else { return authorize() }
         if isPaused { api.resume(nil) } else { api.pause(nil) }
+        positionMs = position(at: Date())
+        positionAt = Date()
         isPaused.toggle()
     }
 
@@ -180,6 +200,45 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     func previous() {
         guard state == .connected else { return authorize() }
         appRemote?.playerAPI?.skip(toPrevious: nil)
+    }
+
+    func toggleShuffle() {
+        guard let api = appRemote?.playerAPI, state == .connected else { return }
+        shuffling.toggle()
+        api.setShuffle(shuffling, callback: nil)
+    }
+
+    /// Off, then repeat the playlist, then repeat this song.
+    func cycleRepeat() {
+        guard let api = appRemote?.playerAPI, state == .connected else { return }
+        let next = repeatMode == 0 ? 2 : (repeatMode == 2 ? 1 : 0)
+        repeatMode = next
+        let mode: SPTAppRemotePlaybackOptionsRepeatMode = next == 1 ? .track : (next == 2 ? .context : .off)
+        api.setRepeatMode(mode, callback: nil)
+    }
+
+    func seek(toFraction fraction: Double) {
+        guard let api = appRemote?.playerAPI, state == .connected, durationMs > 0 else { return }
+        let ms = Int(Double(durationMs) * min(1, max(0, fraction)))
+        positionMs = ms
+        positionAt = Date()
+        api.seek(toPosition: ms, callback: nil)
+    }
+
+    /// Adds the song to Liked Songs, or takes it out.
+    func toggleLike() {
+        guard let user = appRemote?.userAPI, state == .connected, !currentTrackURI.isEmpty else { return }
+        let uri = currentTrackURI
+        let adding = !liked
+        liked = adding
+        let done: SPTAppRemoteCallback = { _, error in
+            if error != nil { Task { @MainActor in if self.currentTrackURI == uri { self.liked = !adding } } }
+        }
+        if adding {
+            user.addItemToLibrary(withURI: uri, callback: done)
+        } else {
+            user.removeItemFromLibrary(withURI: uri, callback: done)
+        }
     }
 
     func play(_ uri: String) {
@@ -211,7 +270,37 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     nonisolated func playerStateDidChange(_ playerState: SPTAppRemotePlayerState) {
         let track = playerState.track
         let paused = playerState.isPaused
-        Task { @MainActor in self.apply(track: track, paused: paused) }
+        let details = Self.details(of: playerState)
+        Task { @MainActor in
+            self.applyDetails(details)
+            self.apply(track: track, paused: paused)
+        }
+    }
+
+    private struct Details {
+        let position: Int
+        let duration: Int
+        let shuffling: Bool
+        let repeatMode: Int
+    }
+
+    nonisolated private static func details(of s: SPTAppRemotePlayerState) -> Details {
+        let mode: Int
+        switch s.playbackOptions.repeatMode {
+        case .track: mode = 1
+        case .context: mode = 2
+        default: mode = 0
+        }
+        return Details(position: Int(s.playbackPosition), duration: Int(s.track.duration),
+                       shuffling: s.playbackOptions.isShuffling, repeatMode: mode)
+    }
+
+    private func applyDetails(_ d: Details) {
+        positionMs = d.position
+        positionAt = Date()
+        durationMs = d.duration
+        shuffling = d.shuffling
+        repeatMode = d.repeatMode
     }
 
     // MARK: Private
@@ -228,7 +317,11 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
             guard let s = result as? SPTAppRemotePlayerState else { return }
             let track = s.track
             let paused = s.isPaused
-            Task { @MainActor in self.apply(track: track, paused: paused) }
+            let details = Self.details(of: s)
+            Task { @MainActor in
+                self.applyDetails(details)
+                self.apply(track: track, paused: paused)
+            }
         }
         loadShortcuts()
     }
@@ -240,10 +333,26 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
         album = track.album.name
         guard track.uri != currentTrackURI else { return }
         currentTrackURI = track.uri
+        refreshLiked(track.uri)
         appRemote?.imageAPI?.fetchImage(forItem: track, with: CGSize(width: 400, height: 400)) { result, _ in
             let image = result as? UIImage
             Task { @MainActor in
                 withAnimation(.easeInOut(duration: 0.25)) { self.artwork = image }
+            }
+        }
+    }
+
+    private func refreshLiked(_ uri: String) {
+        liked = false
+        canLike = false
+        appRemote?.userAPI?.fetchLibraryState(forURI: uri) { result, _ in
+            guard let state = result as? SPTAppRemoteLibraryState else { return }
+            let added = state.isAdded
+            let can = state.canAdd
+            Task { @MainActor in
+                guard self.currentTrackURI == uri else { return }
+                self.liked = added
+                self.canLike = can || added
             }
         }
     }
