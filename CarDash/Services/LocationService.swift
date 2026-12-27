@@ -30,11 +30,12 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         manager.startUpdatingLocation()
     }
 
-    /// Asked for when a route starts, so directions continue with the screen off.
-    func requestAlways() {
-        if manager.authorizationStatus == .authorizedWhenInUse {
-            manager.requestAlwaysAuthorization()
-        }
+    /// Keeps GPS running with the screen off or another app in front while a route is active.
+    /// iOS shows a blue location pill meanwhile.
+    func setBackgroundUpdates(_ on: Bool) {
+        manager.allowsBackgroundLocationUpdates = on
+        manager.showsBackgroundLocationIndicator = on
+        manager.pausesLocationUpdatesAutomatically = !on
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {

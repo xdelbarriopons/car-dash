@@ -1,11 +1,11 @@
-import GoogleMaps
+import MapKit
 import SwiftUI
 
-struct GoogleMapView: UIViewRepresentable {
+struct AppleMapView: UIViewRepresentable {
     let controller: MapController
 
-    func makeUIView(context: Context) -> GMSMapView { controller.makeMapView() }
-    func updateUIView(_ uiView: GMSMapView, context: Context) {}
+    func makeUIView(context: Context) -> MKMapView { controller.makeMapView() }
+    func updateUIView(_ uiView: MKMapView, context: Context) {}
 }
 
 struct MapPanel: View {
@@ -13,17 +13,20 @@ struct MapPanel: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var location: LocationService
     @Binding var expanded: Bool
-    let openSettings: () -> Void
     @State private var searching = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
         ZStack {
-            if maps.ready {
-                GoogleMapView(controller: maps)
-                overlays
-            } else {
-                placeholder
+            AppleMapView(controller: maps)
+            overlays
+            if location.denied {
+                Text("Location is off for Car Dash. Turn it on in Settings › Privacy & Security › Location Services.")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .padding(20)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .padding(40)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -40,16 +43,26 @@ struct MapPanel: View {
 
     private var overlays: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top) {
-                if !maps.isGuiding {
+            HStack(alignment: .top, spacing: 10) {
+                if maps.isGuiding {
+                    TurnCard()
+                } else {
                     CircleButton("magnifyingglass", size: 60) { searching = true }
                         .accessibilityLabel("Search for a destination")
                 }
-                Spacer()
-                if !maps.isGuiding {
-                    CircleButton(maps.following ? "location.north.line.fill" : "location.north.line",
-                                 tint: maps.following ? .blue : .primary) { maps.recenter() }
-                        .accessibilityLabel("Follow my position")
+                Spacer(minLength: 0)
+                VStack(spacing: 10) {
+                    if maps.isGuiding {
+                        CircleButton(maps.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                            maps.voiceOn.toggle()
+                            settings.voiceGuidance = maps.voiceOn
+                        }
+                        .accessibilityLabel(maps.voiceOn ? "Mute directions" : "Speak directions")
+                    } else {
+                        CircleButton(maps.following ? "location.fill" : "location",
+                                     tint: maps.following ? .blue : .primary) { maps.recenter() }
+                            .accessibilityLabel("Follow my position")
+                    }
                 }
             }
 
@@ -97,24 +110,38 @@ struct MapPanel: View {
         .animation(.easeInOut(duration: 0.2), value: maps.message)
         .animation(.easeInOut(duration: 0.2), value: maps.isGuiding)
     }
+}
 
-    private var placeholder: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "map")
-                .font(.system(size: 44, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Text(maps.needsRestart(for: settings.googleKey) ? "Close and reopen Car Dash to load your new Google key."
-                                                          : "Add your Google Maps key to see the map.")
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
-            if !maps.needsRestart(for: settings.googleKey) {
-                BigButton(title: "Open Settings", color: .blue, textColor: .white, action: openSettings)
-                    .frame(maxWidth: 260)
+/// The next turn, big and readable at a glance.
+struct TurnCard: View {
+    @EnvironmentObject private var maps: MapController
+    @EnvironmentObject private var settings: AppSettings
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: maps.nextSymbol)
+                .font(.system(size: 40, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 64)
+                .background(Color(red: 0.08, green: 0.45, blue: 0.95), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                if let d = maps.nextDistance {
+                    Text(MapController.shownDistance(d, metric: settings.useMetric))
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                }
+                Text(maps.nextInstruction ?? "Follow the route")
+                    .font(.headline)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
             }
         }
-        .padding(30)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.ultraThinMaterial)
+        .padding(10)
+        .padding(.trailing, 8)
+        .frame(maxWidth: 380, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -187,11 +214,7 @@ struct TripBar: View {
     private var detailText: String {
         var parts: [String] = []
         if let d = maps.remainingDistance {
-            let m = Measurement(value: d, unit: UnitLength.meters)
-            let shown = settings.useMetric ? m.converted(to: d < 1000 ? .meters : .kilometers)
-                                           : m.converted(to: d < 1609 ? .feet : .miles)
-            parts.append(shown.formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                                                      numberFormatStyle: .number.precision(.fractionLength(0...1)))))
+            parts.append(MapController.shownDistance(d, metric: settings.useMetric))
         }
         if let t = maps.remainingTime {
             parts.append("arrive " + Date().addingTimeInterval(t).formatted(date: .omitted, time: .shortened))

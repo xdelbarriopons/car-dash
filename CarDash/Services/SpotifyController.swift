@@ -9,6 +9,14 @@ struct SpotifyShortcut: Identifiable {
     var image: UIImage?
 }
 
+/// One row of Spotify's home, such as "Recently played" or your playlists.
+struct SpotifySection: Identifiable {
+    let id: String
+    let order: Int
+    let title: String
+    var items: [SpotifyShortcut]
+}
+
 /// Talks to the Spotify app on the phone through Spotify's App Remote SDK:
 /// now playing, artwork, play/pause/skip and your recent playlists.
 @MainActor
@@ -21,7 +29,14 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
     @Published var album = ""
     @Published var isPaused = true
     @Published var artwork: UIImage?
-    @Published var shortcuts: [SpotifyShortcut] = []
+    @Published var sections: [SpotifySection] = []
+    @Published var loadingSections = false
+
+    /// Every playlist or album from every section, without repeats.
+    var shortcuts: [SpotifyShortcut] {
+        var seen = Set<String>()
+        return sections.flatMap(\.items).filter { seen.insert($0.id).inserted }
+    }
     @Published var lastError: String?
 
     static let redirectURL = URL(string: "cardash://spotify-login")!
@@ -179,27 +194,60 @@ final class SpotifyController: NSObject, ObservableObject, SPTAppRemoteDelegate,
         }
     }
 
-    private func loadShortcuts() {
-        appRemote?.contentAPI?.fetchRecommendedContentItems(forType: SPTAppRemoteContentTypeDefault,
-                                                           flattenContainers: true) { result, _ in
-            let items = (result as? [SPTAppRemoteContentItem] ?? []).filter { $0.isPlayable }
-            Task { @MainActor in self.setShortcuts(Array(items.prefix(12))) }
+    /// Loads the rows of Spotify's home screen (recently played, your playlists, made for you…).
+    func loadShortcuts() {
+        guard state == .connected, let content = appRemote?.contentAPI else { return }
+        loadingSections = true
+        content.fetchRecommendedContentItems(forType: SPTAppRemoteContentTypeDefault,
+                                             flattenContainers: false) { result, _ in
+            let top = result as? [SPTAppRemoteContentItem] ?? []
+            Task { @MainActor in self.loadSections(from: top) }
         }
     }
 
-    private func setShortcuts(_ items: [SPTAppRemoteContentItem]) {
-        shortcuts = items.map {
+    private func loadSections(from top: [SPTAppRemoteContentItem]) {
+        sections = []
+        let containers = top.filter { $0.isContainer }
+        if containers.isEmpty {
+            // Spotify sent playable items directly: show them as one row.
+            addSection(id: "for-you", order: 0, title: "For you", items: top.filter { $0.isPlayable })
+            loadingSections = false
+            return
+        }
+        for (order, container) in containers.prefix(6).enumerated() {
+            let id = container.identifier
+            let title = container.title ?? "For you"
+            appRemote?.contentAPI?.fetchChildren(of: container) { result, _ in
+                let children = (result as? [SPTAppRemoteContentItem] ?? []).filter { $0.isPlayable }
+                Task { @MainActor in
+                    self.addSection(id: id, order: order, title: title, items: Array(children.prefix(16)))
+                    self.loadingSections = false
+                }
+            }
+        }
+    }
+
+    private func addSection(id: String, order: Int, title: String, items: [SPTAppRemoteContentItem]) {
+        guard !items.isEmpty else { return }
+        let shortcuts = items.map {
             SpotifyShortcut(id: $0.uri, title: $0.title ?? "", subtitle: $0.subtitle ?? "", image: nil)
         }
+        sections.removeAll { $0.id == id }
+        sections.append(SpotifySection(id: id, order: order, title: title, items: shortcuts))
+        sections.sort { $0.order < $1.order }
         for item in items {
             let uri = item.uri
             appRemote?.imageAPI?.fetchImage(forItem: item, with: CGSize(width: 240, height: 240)) { result, _ in
                 guard let image = result as? UIImage else { return }
-                Task { @MainActor in
-                    if let i = self.shortcuts.firstIndex(where: { $0.id == uri }) {
-                        self.shortcuts[i].image = image
-                    }
-                }
+                Task { @MainActor in self.setImage(image, for: uri) }
+            }
+        }
+    }
+
+    private func setImage(_ image: UIImage, for uri: String) {
+        for s in sections.indices {
+            for i in sections[s].items.indices where sections[s].items[i].id == uri {
+                sections[s].items[i].image = image
             }
         }
     }

@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Security
 
@@ -49,22 +50,25 @@ struct RecentCall: Codable, Identifiable, Hashable {
 }
 
 struct SavedPlace: Codable, Identifiable, Hashable {
-    var id: String { placeID }
-    var placeID: String
     var title: String
     var subtitle: String
+    var latitude: Double
+    var longitude: Double
+
+    var id: String { "\(latitude),\(longitude)" }
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 }
 
 @MainActor
 final class AppSettings: ObservableObject {
-    @Published var googleKey: String {
-        didSet { Keychain.set("googleKey", googleKey) }
-    }
     @Published var spotifyClientID: String {
         didSet { Keychain.set("spotifyClientID", spotifyClientID) }
     }
     @Published var useMetric: Bool {
         didSet { UserDefaults.standard.set(useMetric, forKey: "useMetric") }
+    }
+    @Published var voiceGuidance: Bool {
+        didSet { UserDefaults.standard.set(voiceGuidance, forKey: "voiceGuidance") }
     }
     @Published var simulateDriving: Bool {
         didSet { UserDefaults.standard.set(simulateDriving, forKey: "simulateDriving") }
@@ -81,9 +85,9 @@ final class AppSettings: ObservableObject {
 
     init() {
         let d = UserDefaults.standard
-        googleKey = Keychain.get("googleKey") ?? ""
         spotifyClientID = Keychain.get("spotifyClientID") ?? ""
         useMetric = d.object(forKey: "useMetric") as? Bool ?? true
+        voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         simulateDriving = d.bool(forKey: "simulateDriving")
         favourites = Self.load("favourites") ?? []
         recents = Self.load("recents") ?? []
@@ -96,7 +100,7 @@ final class AppSettings: ObservableObject {
     }
 
     func remember(_ place: SavedPlace) {
-        recentPlaces.removeAll { $0.placeID == place.placeID }
+        recentPlaces.removeAll { $0.id == place.id }
         recentPlaces.insert(place, at: 0)
         if recentPlaces.count > 8 { recentPlaces.removeLast(recentPlaces.count - 8) }
     }

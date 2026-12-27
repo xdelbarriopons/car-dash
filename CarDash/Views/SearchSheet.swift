@@ -1,4 +1,6 @@
+import MapKit
 import SwiftUI
+import UIKit
 
 struct SearchSheet: View {
     @EnvironmentObject private var maps: MapController
@@ -7,6 +9,7 @@ struct SearchSheet: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var search = PlacesSearch()
     @State private var text = ""
+    @State private var resolving = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -21,9 +24,9 @@ struct SearchSheet: View {
                         .submitLabel(.search)
                         .autocorrectionDisabled()
                         .onSubmit {
-                            if let first = search.results.first { go(first) }
+                            if let first = search.results.first { pick(first) }
                         }
-                    if search.searching { ProgressView() }
+                    if search.searching || resolving { ProgressView() }
                     if !text.isEmpty {
                         Button { text = "" } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
@@ -46,37 +49,45 @@ struct SearchSheet: View {
                             .foregroundStyle(.secondary)
                     } else {
                         Section("Recent") {
-                            ForEach(settings.recentPlaces) { row($0, symbol: "clock.fill", color: .gray) }
+                            ForEach(settings.recentPlaces) { place in
+                                row(place.title, place.subtitle, symbol: "clock.fill", color: .gray) { go(place) }
+                                    .swipeActions { handoff(place) }
+                            }
                         }
                     }
                 } else {
                     if let error = search.error {
                         Text(error).foregroundStyle(.secondary)
                     }
-                    ForEach(search.results) { row($0, symbol: "mappin.circle.fill", color: .red) }
+                    ForEach(search.results, id: \.self) { result in
+                        row(result.title, result.subtitle, symbol: "mappin.circle.fill", color: .red) { pick(result) }
+                    }
                 }
             }
             .listStyle(.plain)
+
+            Text("Swipe a recent place left to open it in Waze or Google Maps instead.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .padding(16)
         .onAppear { focused = true }
         .onChange(of: text) { _, newValue in
-            search.search(newValue, key: settings.googleKey, near: location.location)
+            search.search(newValue, near: location.location)
         }
     }
 
-    private func row(_ place: SavedPlace, symbol: String, color: Color) -> some View {
-        Button {
-            go(place)
-        } label: {
+    private func row(_ title: String, _ subtitle: String, symbol: String, color: Color,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.title2)
                     .foregroundStyle(color)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(place.title).font(.headline).foregroundStyle(.primary)
-                    if !place.subtitle.isEmpty {
-                        Text(place.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(title).font(.headline).foregroundStyle(.primary)
+                    if !subtitle.isEmpty {
+                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Spacer()
@@ -88,11 +99,40 @@ struct SearchSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(resolving)
+    }
+
+    @ViewBuilder
+    private func handoff(_ place: SavedPlace) -> some View {
+        Button("Waze") {
+            open("waze://?ll=\(place.latitude),\(place.longitude)&navigate=yes")
+        }
+        .tint(.cyan)
+        Button("Google Maps") {
+            open("comgooglemaps://?daddr=\(place.latitude),\(place.longitude)&directionsmode=driving")
+        }
+        .tint(.green)
+    }
+
+    private func open(_ link: String) {
+        if let url = URL(string: link) { UIApplication.shared.open(url) }
+    }
+
+    private func pick(_ result: MKLocalSearchCompletion) {
+        resolving = true
+        Task {
+            let place = await search.resolve(result)
+            resolving = false
+            if let place {
+                go(place)
+            } else {
+                search.error = "Couldn't find that place. Try another result."
+            }
+        }
     }
 
     private func go(_ place: SavedPlace) {
         settings.remember(place)
-        location.requestAlways()
         maps.simulate = settings.simulateDriving
         maps.navigate(to: place)
         dismiss()

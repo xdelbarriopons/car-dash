@@ -7,7 +7,6 @@ struct SettingsScreen: View {
     @EnvironmentObject private var spotify: SpotifyController
     @EnvironmentObject private var weather: WeatherService
 
-    @State private var googleKey = ""
     @State private var clientID = ""
     @State private var copied: String?
 
@@ -15,27 +14,6 @@ struct SettingsScreen: View {
 
     var body: some View {
         Form {
-            Section {
-                SecureField("Google Maps API key", text: $googleKey)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Button("Save key") {
-                    settings.googleKey = googleKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                    maps.setup(apiKey: settings.googleKey)
-                }
-                .disabled(googleKey.trimmingCharacters(in: .whitespaces).isEmpty)
-                if maps.needsRestart(for: settings.googleKey) {
-                    Text("Close Car Dash from the app switcher and open it again to use the new key.")
-                        .foregroundStyle(.orange)
-                } else if maps.ready {
-                    Label("Google Maps is set up", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                }
-            } header: {
-                Text("Google Maps")
-            } footer: {
-                Text("Needs Maps SDK for iOS, Navigation SDK and Places API (New) enabled on the key. The key is stored in this iPhone's Keychain only.")
-            }
-
             Section {
                 TextField("Spotify Client ID", text: $clientID)
                     .textInputAutocapitalization(.never)
@@ -65,7 +43,12 @@ struct SettingsScreen: View {
 
             Section {
                 Toggle("Kilometres and °C", isOn: $settings.useMetric)
-                    .onChange(of: settings.useMetric) { _, _ in weather.refreshSoon() }
+                    .onChange(of: settings.useMetric) { _, on in
+                        weather.refreshSoon()
+                        maps.useMetric = on
+                    }
+                Toggle("Spoken directions", isOn: $settings.voiceGuidance)
+                    .onChange(of: settings.voiceGuidance) { _, on in maps.voiceOn = on }
                 Toggle("Simulate driving along routes", isOn: $settings.simulateDriving)
                     .onChange(of: settings.simulateDriving) { _, on in maps.simulate = on }
             } header: {
@@ -81,7 +64,7 @@ struct SettingsScreen: View {
 
             Section("About") {
                 Text("Car Dash \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
-                Text("Weather data by Open-Meteo.com (CC BY 4.0). Maps and directions by Google.")
+                Text("Weather data by Open-Meteo.com (CC BY 4.0). Maps, search and directions by Apple Maps.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -99,7 +82,6 @@ struct SettingsScreen: View {
             }
         }
         .onAppear {
-            googleKey = settings.googleKey
             clientID = settings.spotifyClientID
         }
     }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Screen: Hashable {
-    case home, music, phone, apps, settings
+    case home, music, phone, apps, settings, weather
 }
 
 struct RootView: View {
@@ -10,7 +10,8 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let side = min(300, max(220, geo.size.width * 0.27))
+            // Spotify gets a wide column: big controls and playlist covers you can hit while driving.
+            let side = min(400, max(290, geo.size.width * 0.36))
             HStack(spacing: 12) {
                 DockView(screen: $screen)
 
@@ -18,14 +19,10 @@ struct RootView: View {
                     // The dashboard stays loaded underneath every other screen,
                     // so the map and any route keep running.
                     HStack(spacing: 12) {
-                        MapPanel(expanded: $mapExpanded, openSettings: { screen = .settings })
+                        MapPanel(expanded: $mapExpanded)
                         if !mapExpanded {
-                            VStack(spacing: 12) {
-                                MusicCard(open: { screen = .music }, openSettings: { screen = .settings })
-                                    .frame(maxHeight: .infinity)
-                                WeatherCard()
-                            }
-                            .frame(width: side)
+                            MusicCard(open: { screen = .music }, openSettings: { screen = .settings })
+                                .frame(width: side)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
@@ -39,6 +36,10 @@ struct RootView: View {
                             case .phone: PhoneScreen()
                             case .apps: LauncherScreen(screen: $screen)
                             case .settings: SettingsScreen()
+                            case .weather:
+                                WeatherCard()
+                                    .frame(maxWidth: 440)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                             case .home: EmptyView()
                             }
                         }

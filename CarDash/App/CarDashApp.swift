@@ -22,7 +22,6 @@ struct CarDashApp: App {
                 .onOpenURL { url in _ = spotify.handle(url: url) }
                 .onReceive(location.$location) { loc in
                     guard let loc else { return }
-                    maps.follow(loc)
                     Task { await weather.update(for: loc, metric: settings.useMetric) }
                 }
                 .onChange(of: phase) { _, newPhase in
@@ -45,7 +44,9 @@ struct CarDashApp: App {
         UIApplication.shared.isIdleTimerDisabled = true
         UIDevice.current.isBatteryMonitoringEnabled = true
         maps.simulate = settings.simulateDriving
-        maps.setup(apiKey: settings.googleKey)
+        maps.useMetric = settings.useMetric
+        maps.voiceOn = settings.voiceGuidance
+        maps.attach(location)
         spotify.configure(clientID: settings.spotifyClientID)
         location.start()
         spotify.connect()

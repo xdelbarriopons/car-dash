@@ -66,7 +66,7 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/CarDash.app Payload/
-          chmod -R u+w Payload
+          chmod -R u+w Payload   # Spotify's framework ships read-only; signers need to write to it
           zip -qry CarDash.ipa Payload
 
       - name: Publish a release

@@ -6,9 +6,6 @@ options:
   createIntermediateGroups: true
 
 packages:
-  GoogleNavigation:
-    url: https://github.com/googlemaps/ios-navigation-sdk
-    exactVersion: 11.4.0
   SpotifyiOS:
     url: https://github.com/spotify/ios-sdk
     exactVersion: 5.0.1
@@ -20,7 +17,6 @@ targets:
     sources:
       - path: CarDash
     dependencies:
-      - package: GoogleNavigation
       - package: SpotifyiOS
     info:
       path: CarDash/Info.plist
@@ -46,6 +42,7 @@ targets:
           - spotify
           - comgooglemaps
           - waze
+          - maps
         CFBundleURLTypes:
           - CFBundleURLName: dev.cardash.spotify-login
             CFBundleURLSchemes:

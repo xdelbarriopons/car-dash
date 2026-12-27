@@ -66,6 +66,8 @@ struct TileStyle {
                                       colors: [Color(red: 0.12, green: 0.86, blue: 0.40), Color(red: 0.05, green: 0.62, blue: 0.27)])
     static let waze = TileStyle(symbol: "car.fill",
                                 colors: [Color(red: 0.45, green: 0.85, blue: 1.0), Color(red: 0.10, green: 0.58, blue: 0.88)])
+    static let weather = TileStyle(symbol: "cloud.sun.fill",
+                                   colors: [Color(red: 0.40, green: 0.72, blue: 1.0), Color(red: 0.16, green: 0.45, blue: 0.90)])
     static let settings = TileStyle(symbol: "gearshape.fill",
                                     colors: [Color(red: 0.62, green: 0.65, blue: 0.70), Color(red: 0.38, green: 0.41, blue: 0.47)])
 }

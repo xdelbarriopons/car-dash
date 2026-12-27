@@ -17,7 +17,7 @@ struct LauncherScreen: View {
 
     private static let items: [Item] = {
         [
-            Item(id: "Dashboard", style: .maps, action: .screen(.home)),
+            Item(id: "Weather", style: .weather, action: .screen(.weather)),
             Item(id: "Google Maps", style: .googleMaps, action: .url("comgooglemaps://")),
             Item(id: "Spotify", style: .spotifyApp, action: .url("spotify:")),
             Item(id: "Messages", style: .messages, action: .url("sms:")),

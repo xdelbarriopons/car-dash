@@ -79,16 +79,28 @@ struct SpotifyPrompt: View {
     }
 }
 
-/// The music card on the right of the dashboard.
+/// The big Spotify card on the dashboard: now playing, large controls,
+/// and your Spotify rows (recently played, your playlists…) one tap away.
 struct MusicCard: View {
     @EnvironmentObject private var spotify: SpotifyController
     let open: () -> Void
     let openSettings: () -> Void
+    @State private var selected: String?
 
     var body: some View {
         Group {
-            if spotify.state == .connected && spotify.hasTrack {
-                nowPlaying
+            if spotify.state == .connected {
+                VStack(spacing: 10) {
+                    if spotify.hasTrack {
+                        nowPlaying
+                    } else {
+                        Text("Pick something to play")
+                            .font(.title3.weight(.bold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Divider()
+                    PlaylistPicker(selected: $selected, tile: 86)
+                }
             } else {
                 SpotifyPrompt(openSettings: openSettings)
             }
@@ -99,15 +111,16 @@ struct MusicCard: View {
     }
 
     private var nowPlaying: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                Artwork(image: spotify.artwork, size: 78)
+        VStack(spacing: 6) {
+            HStack(spacing: 14) {
+                Artwork(image: spotify.artwork, size: 92)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(spotify.title)
-                        .font(.headline)
+                        .font(.title3.weight(.bold))
                         .lineLimit(2)
+                        .minimumScaleFactor(0.85)
                     Text(spotify.artist)
-                        .font(.subheadline)
+                        .font(.headline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -116,14 +129,85 @@ struct MusicCard: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: open)
 
-            Spacer(minLength: 0)
-
             HStack {
-                ControlButton(symbol: "backward.fill", size: 24) { spotify.previous() }
+                ControlButton(symbol: "backward.fill", size: 28) { spotify.previous() }
                 Spacer(minLength: 0)
-                ControlButton(symbol: spotify.isPaused ? "play.fill" : "pause.fill", size: 32) { spotify.togglePlay() }
+                ControlButton(symbol: spotify.isPaused ? "play.fill" : "pause.fill", size: 38) { spotify.togglePlay() }
                 Spacer(minLength: 0)
-                ControlButton(symbol: "forward.fill", size: 24) { spotify.next() }
+                ControlButton(symbol: "forward.fill", size: 28) { spotify.next() }
+            }
+            .padding(.horizontal, 6)
+        }
+    }
+}
+
+/// Tabs for each Spotify row, then a sideways strip of covers. Tap a cover to play it.
+struct PlaylistPicker: View {
+    @EnvironmentObject private var spotify: SpotifyController
+    @Binding var selected: String?
+    var tile: CGFloat
+
+    private var current: SpotifySection? {
+        spotify.sections.first { $0.id == selected } ?? spotify.sections.first
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if spotify.sections.isEmpty {
+                HStack(spacing: 10) {
+                    if spotify.loadingSections { ProgressView() }
+                    Text(spotify.loadingSections ? "Loading your playlists…" : "Your playlists will show here.")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Reload") { spotify.loadShortcuts() }
+                        .font(.headline)
+                        .frame(minHeight: 44)
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(spotify.sections) { section in
+                            let on = section.id == current?.id
+                            Button {
+                                selected = section.id
+                            } label: {
+                                Text(section.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 36)
+                                    .foregroundStyle(on ? Color.black : Color.primary)
+                                    .background(on ? Color.spotifyGreen : Color.white.opacity(0.35), in: Capsule())
+                            }
+                            .buttonStyle(PressStyle())
+                        }
+                    }
+                }
+
+                if let section = current {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 12) {
+                            ForEach(section.items) { item in
+                                Button {
+                                    spotify.play(item.id)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Artwork(image: item.image, size: tile)
+                                        Text(item.title)
+                                            .font(.caption.weight(.semibold))
+                                            .lineLimit(1)
+                                            .frame(width: tile, alignment: .leading)
+                                    }
+                                }
+                                .buttonStyle(PressStyle())
+                                .foregroundStyle(.primary)
+                                .accessibilityLabel("Play \(item.title)")
+                            }
+                        }
+                    }
+                    .id(section.id)   // start each tab at its first cover
+                }
             }
         }
     }
@@ -133,6 +217,7 @@ struct MusicCard: View {
 struct MusicScreen: View {
     @EnvironmentObject private var spotify: SpotifyController
     let openSettings: () -> Void
+    @State private var selected: String?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -158,7 +243,7 @@ struct MusicScreen: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Jump back in").font(.title2.weight(.bold))
+                    Text("Your music").font(.title2.weight(.bold))
                     Spacer()
                     Button {
                         spotify.openApp()
@@ -171,31 +256,13 @@ struct MusicScreen: View {
                     }
                     .buttonStyle(PressStyle())
                 }
-                if spotify.shortcuts.isEmpty {
-                    Text(spotify.state == .connected ? "Loading your music…" : "Connect Spotify to see your playlists here.")
+                if spotify.state == .connected {
+                    PlaylistPicker(selected: $selected, tile: 120)
+                    Spacer(minLength: 0)
+                } else {
+                    Text("Connect Spotify to see your playlists here.")
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 12)], spacing: 14) {
-                            ForEach(spotify.shortcuts) { item in
-                                Button {
-                                    spotify.play(item.id)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Artwork(image: item.image, size: 112)
-                                        Text(item.title)
-                                            .font(.subheadline.weight(.semibold))
-                                            .lineLimit(1)
-                                            .frame(width: 112, alignment: .leading)
-                                    }
-                                }
-                                .buttonStyle(PressStyle())
-                                .foregroundStyle(.primary)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
                 }
             }
             .padding(18)
