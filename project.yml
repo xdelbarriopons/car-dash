@@ -30,9 +30,12 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UIRequiresFullScreen: true
+        # Portrait is listed only so iOS's Contacts permission sheet can be shown upright;
+        # the app itself stays sideways (see AppDelegate).
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortrait
         UIStatusBarHidden: true
         UIViewControllerBasedStatusBarAppearance: false
         UIApplicationSceneManifest:

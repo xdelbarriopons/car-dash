@@ -22,6 +22,7 @@ final class ContactBook: ObservableObject {
     @Published private(set) var access: Access = .unknown
     @Published private(set) var contacts: [ContactEntry] = []
     @Published private(set) var loading = false
+    @Published private(set) var askingUpright = false
 
     init() {
         refreshAccess()
@@ -41,7 +42,13 @@ final class ContactBook: ObservableObject {
         loading = true
         Task {
             if access == .unknown {
+                // iOS's permission sheet only fits upright, so turn the app upright while it's on screen.
+                askingUpright = true
+                AppDelegate.lock(.portrait)
+                try? await Task.sleep(nanoseconds: 700_000_000)
                 let granted = (try? await CNContactStore().requestAccess(for: .contacts)) ?? false
+                AppDelegate.lock(.landscape)
+                askingUpright = false
                 refreshAccess()
                 if !granted && access != .allowed {
                     loading = false
@@ -198,11 +205,8 @@ struct PhoneScreen: View {
             case .unknown where !book.loading:
                 VStack(spacing: 14) {
                     emptyState("person.2.fill", "Show your contacts here",
-                                "Tap Open Settings, then Contacts › Full Access. iOS's own pop-up doesn't fit sideways, so Settings is the easy way.")
-                    HStack(spacing: 10) {
-                        BigButton(title: "Open Settings") { openSettings() }
-                        BigButton(title: "Ask here", color: Color.raised, textColor: Color.primary) { book.load() }
-                    }
+                                "Tap Allow Contacts. Car Dash turns upright for a moment so iOS's question fits, then goes back sideways. Choose Full Access.")
+                    BigButton(title: "Allow Contacts") { book.load() }
                 }
             default:
                 VStack(spacing: 8) {
